@@ -4,3 +4,4 @@ pymongo==4.*
 redis==5.*
 rq==1.*
 spoken-to-signed
+opencv-python-headless==4.*
