@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASL Translation System</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1d1d1f;
+      color: #fff;
+      padding: 20px 32px;
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    header h1 { font-size: 20px; font-weight: 600; }
+    header span { font-size: 13px; color: #888; }
+
+    main {
+      max-width: 860px;
+      margin: 40px auto;
+      padding: 0 24px;
+      display: grid;
+      gap: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+    .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 16px; color: #1d1d1f; }
+
+    textarea {
+      width: 100%;
+      height: 100px;
+      padding: 12px;
+      border: 1.5px solid #d2d2d7;
+      border-radius: 8px;
+      font-size: 15px;
+      resize: vertical;
+      outline: none;
+      font-family: inherit;
+      transition: border-color .15s;
+    }
+    textarea:focus { border-color: #0071e3; }
+
+    button {
+      margin-top: 12px;
+      padding: 10px 24px;
+      background: #0071e3;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    button:hover { background: #0077ed; }
+    button:disabled { background: #b0b0b5; cursor: not-allowed; }
+
+    #status-area { margin-top: 20px; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-pending  { background: #fff3cd; color: #856404; }
+    .badge-done     { background: #d1fae5; color: #065f46; }
+    .badge-error    { background: #fee2e2; color: #991b1b; }
+    .badge-cached   { background: #dbeafe; color: #1e40af; }
+
+    .result-box {
+      margin-top: 16px;
+      padding: 16px;
+      background: #f5f5f7;
+      border-radius: 8px;
+      display: none;
+    }
+    .result-box.visible { display: block; }
+
+    .result-row { display: flex; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+    .result-label { font-size: 12px; color: #888; width: 120px; flex-shrink: 0; }
+    .result-value { font-size: 14px; color: #1d1d1f; word-break: break-all; }
+
+    .download-btn {
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      background: #1d1d1f;
+      color: #fff;
+      border-radius: 8px;
+      font-size: 13px;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .download-btn:hover { background: #3d3d3f; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid #d2d2d7;
+      border-top-color: #0071e3;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+    }
+    .metric {
+      background: #f5f5f7;
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+    }
+    .metric-value { font-size: 26px; font-weight: 700; color: #0071e3; }
+    .metric-label { font-size: 11px; color: #888; margin-top: 4px; text-transform: uppercase; letter-spacing: .5px; }
+
+    .history-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .history-table th { text-align: left; padding: 6px 8px; color: #888; font-weight: 500; border-bottom: 1px solid #e5e5ea; }
+    .history-table td { padding: 8px; border-bottom: 1px solid #f0f0f0; }
+    .history-table tr:last-child td { border: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>ASL Translation System</h1>
+  <span>English → American Sign Language (fingerspelling) · Research Prototype</span>
+</header>
+
+<main>
+
+  <!-- Translate card -->
+  <div class="card">
+    <h2>Translate Text</h2>
+    <textarea id="input" placeholder="Type English text here…"></textarea>
+    <br>
+    <button id="btn" onclick="runTranslate()">Translate</button>
+
+    <div id="status-area"></div>
+    <div class="result-box" id="result-box">
+      <div class="result-row"><span class="result-label">Input</span><span class="result-value" id="r-input"></span></div>
+      <div class="result-row"><span class="result-label">Signed language</span><span class="result-value" id="r-lang"></span></div>
+      <div class="result-row"><span class="result-label">Pipeline time</span><span class="result-value" id="r-ms"></span></div>
+      <div class="result-row"><span class="result-label">Pose file</span><span class="result-value" id="r-file"></span></div>
+      <a class="download-btn" id="r-download" href="#" download>
+        ⬇ Download .pose file
+      </a>
+    </div>
+  </div>
+
+  <!-- Metrics card -->
+  <div class="card">
+    <h2>Live Metrics <span style="font-size:12px;color:#888;font-weight:400">(auto-refreshes every 5s)</span></h2>
+    <div class="metrics-grid">
+      <div class="metric"><div class="metric-value" id="m-total">—</div><div class="metric-label">Total Jobs</div></div>
+      <div class="metric"><div class="metric-value" id="m-done">—</div><div class="metric-label">Completed</div></div>
+      <div class="metric"><div class="metric-value" id="m-cache">—</div><div class="metric-label">Cache Hit %</div></div>
+      <div class="metric"><div class="metric-value" id="m-avg">—</div><div class="metric-label">Avg ms</div></div>
+      <div class="metric"><div class="metric-value" id="m-p50">—</div><div class="metric-label">p50 ms</div></div>
+      <div class="metric"><div class="metric-value" id="m-p95">—</div><div class="metric-label">p95 ms</div></div>
+    </div>
+  </div>
+
+  <!-- History card -->
+  <div class="card">
+    <h2>Recent Jobs</h2>
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th>Text</th>
+          <th>Status</th>
+          <th>Pipeline ms</th>
+          <th>Created</th>
+        </tr>
+      </thead>
+      <tbody id="history-body">
+        <tr><td colspan="4" style="color:#888;padding:12px 8px">No jobs yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<script>
+  let pollTimer = null;
+
+  async function runTranslate() {
+    const text = document.getElementById('input').value.trim();
+    if (!text) return;
+
+    const btn = document.getElementById('btn');
+    btn.disabled = true;
+
+    setStatus('<span class="spinner"></span> Sending…');
+    hideResult();
+
+    const res = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    }).then(r => r.json());
+
+    if (res.cached) {
+      btn.disabled = false;
+      setStatus('<span class="badge badge-cached">Cached</span> Returned from cache instantly');
+      showResult(res.result, null, true);
+      refreshMetrics();
+      return;
+    }
+
+    setStatus('<span class="spinner"></span> <span class="badge badge-pending">Pending</span> Job queued — polling for result…');
+    pollJob(res.jobId, btn);
+  }
+
+  function pollJob(jobId, btn) {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(async () => {
+      const job = await fetch(`/api/job/${jobId}`).then(r => r.json());
+
+      if (job.status === 'pending') {
+        setStatus('<span class="spinner"></span> <span class="badge badge-pending">Pending</span> Still processing…');
+        pollJob(jobId, btn);
+        return;
+      }
+
+      btn.disabled = false;
+      if (job.status === 'done') {
+        setStatus('<span class="badge badge-done">Done</span> Translation complete');
+        showResult(job.result, job.pipelineMs, false);
+      } else {
+        setStatus(`<span class="badge badge-error">Error</span> ${job.result?.message ?? 'Unknown error'}`);
+      }
+      refreshMetrics();
+    }, 1500);
+  }
+
+  function setStatus(html) {
+    document.getElementById('status-area').innerHTML = `<p style="margin-top:14px;font-size:14px">${html}</p>`;
+  }
+
+  function showResult(result, pipelineMs, cached) {
+    const box = document.getElementById('result-box');
+    document.getElementById('r-input').textContent = result.source_text ?? '—';
+    document.getElementById('r-lang').textContent = result.signed_language === 'ase'
+      ? 'American Sign Language (ASL) — fingerspelling'
+      : result.signed_language ?? '—';
+    document.getElementById('r-ms').textContent = pipelineMs != null ? `${pipelineMs} ms` : (cached ? 'cached' : '—');
+    document.getElementById('r-file').textContent = result.pose_file ?? '—';
+
+    const dl = document.getElementById('r-download');
+    dl.href = `/outputs/${result.pose_file}`;
+    dl.download = result.pose_file;
+
+    box.classList.add('visible');
+  }
+
+  function hideResult() {
+    document.getElementById('result-box').classList.remove('visible');
+  }
+
+  async function refreshMetrics() {
+    const m = await fetch('/api/metrics').then(r => r.json()).catch(() => null);
+    if (!m) return;
+    document.getElementById('m-total').textContent = m.jobs.total;
+    document.getElementById('m-done').textContent = m.jobs.done;
+    document.getElementById('m-cache').textContent = m.cacheHitRatePct + '%';
+    document.getElementById('m-avg').textContent = m.pipeline.avgMs || '—';
+    document.getElementById('m-p50').textContent = m.pipeline.p50Ms || '—';
+    document.getElementById('m-p95').textContent = m.pipeline.p95Ms || '—';
+  }
+
+  async function refreshHistory() {
+    const m = await fetch('/api/metrics').then(r => r.json()).catch(() => null);
+    if (!m) return;
+
+    const res = await fetch('/api/jobs/recent').then(r => r.json()).catch(() => []);
+    const tbody = document.getElementById('history-body');
+    if (!res.length) return;
+
+    tbody.innerHTML = res.map(j => `
+      <tr>
+        <td>${escape(j.text)}</td>
+        <td><span class="badge badge-${j.status}">${j.status}</span></td>
+        <td>${j.pipelineMs != null ? j.pipelineMs + ' ms' : '—'}</td>
+        <td>${new Date(j.createdAt).toLocaleTimeString()}</td>
+      </tr>
+    `).join('');
+  }
+
+  function escape(str) {
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // Allow Ctrl+Enter to submit
+  document.getElementById('input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) runTranslate();
+  });
+
+  // Boot
+  refreshMetrics();
+  refreshHistory();
+  setInterval(() => { refreshMetrics(); refreshHistory(); }, 5000);
+</script>
+</body>
+</html>

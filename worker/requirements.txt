@@ -1,0 +1,6 @@
+fastapi==0.111.*
+uvicorn[standard]==0.30.*
+pymongo==4.*
+redis==5.*
+rq==1.*
+spoken-to-signed

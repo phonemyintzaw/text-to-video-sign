@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+.env
+*.pyc
+shared/outputs/*
+!shared/outputs/.gitkeep
+shared/lexicon/*
+!shared/lexicon/.gitkeep
+.DS_Store

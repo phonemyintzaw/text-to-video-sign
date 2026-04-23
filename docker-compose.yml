@@ -1,0 +1,42 @@
+services:
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: asl_translate
+    volumes:
+      - mongodb_data:/data/db
+    expose:
+      - "27017"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    expose:
+      - "6379"
+
+  worker:
+    build: ./worker
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      - mongodb
+      - redis
+    volumes:
+      - ./shared/outputs:/shared/outputs
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      - mongodb
+      - redis
+      - worker
+    volumes:
+      - ./shared/outputs:/shared/outputs
+    ports:
+      - "${BACKEND_PORT:-3000}:${BACKEND_PORT:-3000}"
+
+volumes:
+  mongodb_data:

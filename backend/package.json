@@ -1,0 +1,12 @@
+{
+  "name": "asl-translate-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "express": "^4.19.0",
+    "mongodb": "^6.8.0",
+    "ioredis": "^5.4.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.0"
+  }
+}

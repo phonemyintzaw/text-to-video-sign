@@ -1,0 +1,4 @@
+spoken-to-signed
+sign-language-datasets
+tensorflow-datasets
+tensorflow-cpu
